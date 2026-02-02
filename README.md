@@ -1,6 +1,8 @@
 # Emerald Blitz Overlay
 
-A Python-based overlay for Pokemon Emerald that tracks party data and deaths in real-time. Designed to work alongside a Lua script running in an emulator.
+A Python-based overlay for Pokemon Emerald Blitz that tracks party data and deaths in real-time. Designed to work alongside a Lua script running in an emulator.
+
+THIS WILL ONLY WORK WITH EMERALD BLITZ. IT WILL NOT WORK WITH VANILLA EMERALD.
 
 ## Features
 - **Real-time Party Tracking**: Updates as you catch or evolve Pokemon.
@@ -51,6 +53,10 @@ A Python-based overlay for Pokemon Emerald that tracks party data and deaths in 
 - `party_data.lua`: Lua script for the emulator.
 - `MiniIcons/`: Directory containing Pokemon icons.
 - `background.png`: Overlay background image that fades in as deaths accumulate.
+
+## Known Issues
+- Occasionally mons will temporarily change species when menuing. Such instances are temporary and quickly resolve themselves.
+- There are probably some Pokemon with missing sprites, which will display an error icon instead. Newer mons or mons with alternate forms are more likely to be missing sprites. Please let me know on discord if you find any missing sprites!
 
 ## Credits
 Created by StapleyB
