@@ -22,12 +22,14 @@ PARTY_SPACING_X = 25
 FAINTED_ALPHA = 96
 
 # Background
+BASE_COLOR = (0, 0, 0)
 BACKGROUND_POS = (150, 50)
 BACKGROUND_SCALE = 0.3
 BACKGROUND_FADE_SPEED = 0.1
 BACKGROUND_DEATH_ALPHA_MULTIPLIER = 32
 
 # Explosion
+USE_EXPLOSION = True
 EXPLOSION_Y = 120
 EXPLOSION_OFFSET_X = -10
 EXPLOSION_DEFAULT_DURATION = 100
@@ -52,8 +54,6 @@ class PartyOverlay:
         self.load_resources()
         
         # Explosion Animation State
-        self.explosion_frames = []
-        self.explosion_durations = []
         self.frame_index = -1
         self.frame_time = 0
         self.fainted_x = 0
@@ -100,18 +100,28 @@ class PartyOverlay:
         frames = []
         durations = []
         try:
-            with Image.open(path) as gif:
-                for frame in ImageSequence.Iterator(gif):
-                    frame = frame.convert("RGBA")
-                    duration = frame.info.get("duration", EXPLOSION_DEFAULT_DURATION)
-                    pygame_image = pygame.image.fromstring(
-                        frame.tobytes(), frame.size, frame.mode
-                    )
-                    frames.append(pygame_image)
-                    durations.append(duration)
+            gif = Image.open(path)
+            for frame in ImageSequence.Iterator(gif):
+                frame = frame.convert("RGBA")
+                duration = frame.info.get("duration", EXPLOSION_DEFAULT_DURATION)
+                if duration == 0:
+                    duration = EXPLOSION_DEFAULT_DURATION
+                
+                pygame_image = pygame.image.fromstring(
+                    frame.tobytes(), frame.size, frame.mode
+                ).convert_alpha() # Ensure alpha channel is handled correctly
+                
+                frames.append(pygame_image)
+                durations.append(duration)
         except Exception as e:
-            print(f"Error loading GIF {path}: {e}")
-            return [], []
+             print(f"Error loading GIF {path}: {e}")
+             return [], []
+        
+        if len(frames) == 0:
+            print("ERROR: No frames loaded! Check if the file is a valid GIF.")
+            raise ValueError(f"No frames loaded from {path}")
+
+        print(f"Loaded {len(frames)} frames for explosion.")
         return frames, durations
 
     # Loads a pokemon sprite safely.
@@ -145,13 +155,20 @@ class PartyOverlay:
             if command == "JOIN" and len(parts) >= 3:
                 # JOIN <id> <name>
                 pid, name = parts[1], parts[2]
+                
+                # Reuse order if pokemon is already in party (to handle re-joins/log replay)
+                if pid in self.party:
+                    current_order = self.party[pid]["order"]
+                else:
+                    current_order = self.order_counter
+                    self.order_counter += 1
+
                 self.party[pid] = {
                     "name": name,
                     "sprite": self.get_pokemon_sprite(name),
-                    "order": self.order_counter
+                    "order": current_order
                 }
-                self.order_counter += 1
-                print(f"{name} JOINED!")
+                print(f"{name} JOINED! (Order: {current_order})")
 
             elif command == "EVOLVE" and len(parts) >= 3:
                 # EVOLVE <id> <new_name>
@@ -169,13 +186,17 @@ class PartyOverlay:
                     self.party[pid]["sprite"].set_alpha(FAINTED_ALPHA) # Dim the sprite
                     self.deaths += 1
                     
-                    # Trigger explosion
-                    self.frame_index = 0 
-                    # Calculate position: image_x starts at 200, + 25 per order. 
-                    self.fainted_x = PARTY_START_X + (PARTY_SPACING_X * self.party[pid]["order"]) + EXPLOSION_OFFSET_X 
-                    
-                    if self.explosion_sound:
-                        self.explosion_sound.play()
+                    if USE_EXPLOSION:
+                        # Trigger explosion
+                        self.frame_index = 0 
+                        # Reset frame_time to ensure it starts from 0 for the first frame
+                        self.frame_time = 0
+                        # Calculate position: image_x starts at 200, + 25 per order. 
+                        self.fainted_x = PARTY_START_X + (PARTY_SPACING_X * self.party[pid]["order"]) + EXPLOSION_OFFSET_X 
+                        
+                        if self.explosion_sound:
+                            self.explosion_sound.play()
+                            
                     print(f"{self.party[pid]['name']} FAINTED!")
 
             line = self.event_file.readline()
@@ -200,7 +221,7 @@ class PartyOverlay:
             self.background.set_alpha(int(self.background_alpha))
 
     def draw(self):
-        self.screen.fill((0, 0, 0))
+        self.screen.fill(BASE_COLOR)
         
         # Draw Background
         self.screen.blit(self.background, BACKGROUND_POS)
@@ -215,7 +236,7 @@ class PartyOverlay:
             self.screen.blit(member["sprite"], (x, base_y))
 
         # Draw Explosion
-        if self.frame_index >= 0 and self.frame_index < len(self.explosion_frames):
+        if USE_EXPLOSION and self.frame_index >= 0 and self.frame_index < len(self.explosion_frames):
             self.screen.blit(self.explosion_frames[self.frame_index], (self.fainted_x, EXPLOSION_Y))
 
         pygame.display.flip()
